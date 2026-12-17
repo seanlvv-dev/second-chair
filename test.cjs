@@ -1,0 +1,13 @@
+const {seed,solve,minutes}=require('./solve.js'),a=require('node:assert/strict')
+const d=seed(),first=solve(d)
+a.equal(first.count,7);a.equal(new Set(first.slot).size,8)
+first.slot.forEach((s,t)=>{if(s!==-1)for(const u of d.scenes[s].who)a.equal(d.free[u][t],1)})
+a.equal(minutes(8),'20:40');a.deepEqual(first,solve(d));console.log('Default:',first.count,first.wait,first.spread,first.visited)
+d.free[0].fill(0);const blocked=solve(d)
+a.equal(blocked.count,4);a.equal(blocked.blockers.length,3);a.ok(blocked.blockers.every(x=>x.missing.includes(0)))
+for(const row of d.free)row.fill(0)
+a.equal(solve(d).count,0)
+const mini={actors:['A','B'],free:[Array(8).fill(1),Array(8).fill(1)],scenes:[{name:'solo',who:[1]},{name:'pair',who:[0,1]},{name:'intro',who:[0]}]}
+const m=solve(mini)
+a.equal(m.count,3);a.equal(m.spread,0);a.equal(m.wait,0);a.ok(m.slot[1]===1)
+mini.scenes[1].who=[];a.throws(()=>solve(mini));console.log('No booking conflicts; exact minimax, invalid input, and no availability checks passed.')

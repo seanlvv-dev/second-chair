@@ -1,0 +1,49 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Second Chair · rehearsal room</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f7f4ec;color:#212722;font:16px/1.4 Arial,sans-serif}main{max-width:1240px;padding:3vw 4vw;margin:auto}header,nav,section,footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}header{padding-bottom:20px;border-bottom:1px solid}header b{font:italic bold 26px Georgia}header span,b.small,footer{font-size:12px;letter-spacing:.10em}h1{font:normal clamp(34px,5vw,64px)/1 Georgia;letter-spacing:-.04em;margin:30px 0 8px}p{margin:8px 0 18px;color:#595c55;max-width:670px}h2{font-size:18px;margin:20px 0 10px}article{display:grid;grid-template-columns:1.2fr 1fr;gap:28px;margin-top:25px}aside{background:#143e36;color:#f7f4ec;padding:26px;border-radius:6px}aside p{color:#bce5d4}button,input{font:inherit;color:inherit;cursor:pointer;background:#fffaf0;border:1px solid #adad9e;border-radius:5px;padding:9px}input{cursor:text;width:100%;min-width:40px}button:hover{outline:2px solid #db702c}button:focus-visible{outline:3px solid #d05909}aside button{background:#fadd93;color:#173f33;font-weight:bold}table{border-collapse:separate;border-spacing:4px;width:100%}td,th{padding:0;text-align:center;font-size:14px}th:first-child{text-align:left}td button{font-weight:bold;width:100%;background:#ece6da;color:#686c67;border:0;min-width:26px;padding:9px 3px}td button[aria-pressed=true]{background:#cce2cb;color:#0b452c}#scenes td:first-child{width:43%}#scenes td button[aria-pressed=true]{background:#fed892;color:#613708}#slots section{padding:11px 0;border-bottom:1px solid #537469}#slots small{color:#bce5d4}#slots time{font:16px monospace;color:#fadd93}#stats{font:normal 33px/1.13 Georgia;margin:16px 0}#warnings{padding-top:14px;color:#ffdb9f}#times{font:14px/1.52 monospace;white-space:pre-wrap;overflow-wrap:anywhere}aside nav{margin-top:20px}footer{border-top:1px solid;padding:15px 0;margin-top:25px} .scroll{overflow:auto} @media(max-width:960px){article{grid-template-columns:1fr}}@media print{header button,article>div,footer,nav{display:none}article{display:block}aside,aside *,#slots time,#slots small{color:#111!important;background:white!important}} 
+</style>
+<main><header><b>◐ &nbsp; Second Chair</b><span>ONE ROOM &nbsp; / &nbsp; 8 × 20 MIN</span><button id="reset">Reset example</button></header>
+<h1>No one came to wait.</h1><p>Plan a theatre rehearsal. First fit as many scenes as possible, then protect the person who would wait longest. Click a cast name or scene title to edit it.</p>
+<article><div><section><h2>1. Who is free?</h2><button id="conflict">Try a cancellation</button></section>
+<small>Green ✓ means available. All times are local.</small>
+<div class="scroll"><table id="availability"></table></div>
+<h2>2. Who is in each scene?</h2><small>Amber dots mean required cast. Each scene takes one slot.</small>
+<div class="scroll"><table id="scenes"></table></div>
+<p id="foot"></p></div>
+<aside><b class="small">THE CALL SHEET / LIVE</b><div id="stats" role="status"></div><p id="metrics"></p>
+<div id="slots"></div><div id="warnings"></div>
+<h2>Personal calls</h2><div id="times"></div><nav><button id="save">Save call sheet ↓</button><button id="print">Print</button></nav></aside></article>
+<footer>Local only · No sign-in or calendar access <span>End of rehearsal · 20:40</span></footer></main>
+<script src="solve.js"></script><script>
+const $=id=>document.getElementById(id),{seed,solve,minutes}=Rehearsal
+let data=seed(),out=''
+function name(i){return data.actors[i]||'Player '+(i+1)}
+function scene(i){return data.scenes[i].name||'Scene '+(i+1)}
+function input(val,label,fn){let e=document.createElement('input');e.value=val;e.maxLength=23;e.setAttribute('aria-label',label);e.oninput=()=>{fn(e.value.trim());plan()};e.onchange=render;return e}
+function toggle(active,label,fn,mode){let b=document.createElement('button');b.textContent=active?(mode?'●':'✓'):'·';b.setAttribute('aria-pressed',active);b.setAttribute('aria-label',label);b.onclick=()=>{fn();const id=b.getAttribute('aria-label');render();[...document.querySelectorAll('td button')].find(x=>x.getAttribute('aria-label')===id)?.focus()};return b}
+function row(dst,cells,head=false){let r=document.createElement('tr');for(const cell of cells){let el=document.createElement(head?'th':'td');el.append(cell);r.append(el)}$(dst).append(r)}
+function render(){
+ const {actors,scenes,free}=data;$('availability').replaceChildren();$('scenes').replaceChildren()
+ row('availability',['Cast',...free[0].map((_,i)=>minutes(i))],true)
+ free.forEach((slots,i)=>row('availability',[input(actors[i],'Actor '+(i+1),v=>actors[i]=v),...slots.map((b,h)=>toggle(!!b,name(i)+' free at '+minutes(h),()=>slots[h]=1-b,false))]))
+ row('scenes',['Title',...actors.map((_,i)=>name(i))],true)
+ scenes.forEach((s,i)=>row('scenes',[input(s.name,'Scene '+(i+1),v=>s.name=v),...actors.map((_,j)=>toggle(s.who.includes(j),scene(i)+' with '+name(j),()=>{if(s.who.includes(j)){if(s.who.length>1)s.who=s.who.filter(n=>n!==j)}else s.who.push(j)},true))]))
+ plan()
+}
+function plan(){
+ const r=solve(data);$('stats').textContent=r.count+' of 7 scenes booked'
+ $('metrics').textContent='Longest wait '+r.spread*20+' min · Total wait '+r.wait*20+' person-min'
+ $('foot').textContent='Checked '+r.visited.toLocaleString()+' complete schedules after pruning. Waiting time is the gaps between a person’s first and last scenes. Availability is never overridden.'
+ $('slots').replaceChildren();out='SECOND CHAIR\n'+$('stats').textContent+'\n'+$('metrics').textContent+'\n'
+ r.slot.forEach((k,h)=>{let d=document.createElement('section')
+ const title=k<0?'Open slot':scene(k),who=k<0?'–':data.scenes[k].who.map(name).join(' · ')
+ for(const [tag,text] of [['time',minutes(h)],['b',title],['small',who]]){let e=document.createElement(tag);e.textContent=text;d.append(e)}
+ $('slots').append(d);out+='\n'+minutes(h)+'   '+title+' / '+who})
+ $('warnings').textContent=r.blockers.map(x=>'Unscheduled: '+scene(x.i)+'. Ask '+x.missing.map(name).join(' and ')+' about '+minutes(x.h)+', then replan.').join(' ')
+ $('times').textContent=r.called.map(({times,gaps},i)=>name(i)+': '+(times.length?minutes(times[0])+'–'+minutes(times.at(-1)+1)+' · '+gaps*20+'m idle':'off')).join('\n')
+ out+='\n\n'+$('warnings').textContent+'\n'+$('times').textContent
+}
+$('reset').onclick=()=>{data=seed();render()};$('conflict').onclick=()=>{data.free[0].fill(0);render()};$('print').onclick=()=>window.print()
+$('save').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([out],{type:'text/plain;charset=utf-8'}));a.download='call-sheet.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+render()
+</script></html>
